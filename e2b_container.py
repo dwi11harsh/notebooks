@@ -8,19 +8,19 @@ import datetime
 
 load_dotenv()
 
-e2b_api_key = os.getenv('E2B_API_KEY')
 
-template_alias = "webdomain-nodejs-starter"
-timeout = 3600
-allow_internet_access = True
-host_port = 3000
 
 pycode_string = PycodeString()
 
 class E2BContainer:
-  def __init__(self):
+  def __init__(self, api_key: str, template_alias: str = "webdomain-nextjs-starter", timeout: int = 3600, allow_internet_access: bool = True, host_port: int = 3000):
+    self.api_key = api_key
+    self.template_alias = template_alias
+    self.timeout = timeout
+    self.allow_internet_access = allow_internet_access
+    self.host_port = host_port
     self.container_info: Union[ContainerInfo, None] = None
-    self.container[AsyncSandbox, None] = None
+    self.container: Union[AsyncSandbox, None] = None
 
   async def create_container(self) -> Union[ContainerInfo, None]:
     if self.container:
@@ -31,20 +31,20 @@ class E2BContainer:
 
     try:
       self.container = await AsyncSandbox.create(
-          template=template_alias,
-          api_key=e2b_api_key,
-          timeout=timeout,
-          allow_internet_access=allow_internet_access
+          template=self.template_alias,
+          api_key=self.api_key,
+          timeout=self.timeout,
+          allow_internet_access=self.allow_internet_access
       )
 
       info = await self.container.get_info()
-      host = self.container.get_host(host_port)
+      host = self.container.get_host(self.host_port)
       url = f"https://{host}"
 
       self.container_info = {
           "id": info.sandbox_id,
           "host_url": url,
-          "created_at": datetime.now()
+          "created_at": datetime.datetime.now()
       }
       print("✅ E2B container created successfully")
 
@@ -74,7 +74,7 @@ class E2BContainer:
         print("⚠️ No sandbox to terminate")
         return None
 
-async def run_command(self, command: str, path: str = "") -> Union[RunCommandResult, None]:
+  async def run_command(self, command: str, path: str = "") -> Union[RunCommandResult, None]:
     if not self.container:
         print("⚠️ container not found")
         return None
@@ -101,7 +101,7 @@ async def run_command(self, command: str, path: str = "") -> Union[RunCommandRes
         print(f"❗️ error running command {command}: ", e)
         return None
 
-async def write_file(self, path: str, content: str) -> None:
+  async def write_file(self, path: str, content: str) -> None:
     if not self.container:
         print("⚠️ container not found")
         return None
@@ -110,15 +110,14 @@ async def write_file(self, path: str, content: str) -> None:
     full_path = path if path.startswith('/') else f"/app/{path}"
 
     try:
-        await self.container.files.write(path=full_path, content=content)
+        await self.container.files.write(path=full_path, data=content)
         print(f"✓ Written: {full_path}")
         return None
 
     except Exception as e:
         raise RuntimeError(f"error occured while writing to file {full_path}: {e}")
 
-
-async def read_file(self, path) -> Union[str, None]:
+  async def read_file(self, path) -> Union[str, None]:
     if not self.container:
         print("⚠️ container not found")
         return None
@@ -133,7 +132,7 @@ async def read_file(self, path) -> Union[str, None]:
     except Exception as e:
         raise RuntimeError(f"error reading file {full_path}: {e}")
 
-async def list_files(self, dir: str = "/app") -> Union[list[str], None]:
+  async def list_files(self, dir: str = "/app") -> Union[list[str], None]:
     if not self.container:
         print("⚠️ container not found")
         return None
@@ -145,7 +144,7 @@ async def list_files(self, dir: str = "/app") -> Union[list[str], None]:
     except Exception as e:
         raise RuntimeError(f"error listing files at {dir}: {e}")
 
-async def install_packages(self, packages: list[str]) -> Union[RunCommandResult, None]:
+  async def install_packages(self, packages: list[str]) -> Union[RunCommandResult, None]:
     if not self.container:
         print("⚠️ container not found")
         return None
@@ -155,7 +154,7 @@ async def install_packages(self, packages: list[str]) -> Union[RunCommandResult,
 
     return await self.run_command(command, path="/app")
 
-async def is_alive(self) -> bool:
+  async def is_alive(self) -> bool:
     if not self.container:
         return False
     try:
